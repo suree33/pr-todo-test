@@ -6,3 +6,4 @@ ignore_paths:
   - vendor/**
   - '**/*.generated.go'
   - 'spaced dir/**'
+  - generated/
