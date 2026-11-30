@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: Suree33/gh-pr-todo
-          ref: 07ea403ea2e3b1cbc4e0117e75991ef7df3815ba
+          ref: e9855bb4272820a7eb5253a92779e4ae2808c651
           path: gh-pr-todo-src
 
       - name: Setup Go
