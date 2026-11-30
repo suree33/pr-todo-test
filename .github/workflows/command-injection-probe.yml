@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: Suree33/gh-pr-todo
-          ref: 45d17b496321130825df66da1670ae67996f82f7
+          ref: 07ea403ea2e3b1cbc4e0117e75991ef7df3815ba
           path: gh-pr-todo-src
 
       - name: Setup Go
@@ -33,8 +33,10 @@ jobs:
         run: |
           go build -C gh-pr-todo-src -o ../gh-pr-todo-probe .
           ./gh-pr-todo-probe "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}"
+          ./gh-pr-todo-probe "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --name-only
 
       - name: Reveal workflow command probe outputs
         run: |
           printf 'legacy output=<%s>\n' '${{ steps.scan.outputs.legacy_injected }}'
           printf 'modern output=<%s>\n' '${{ steps.scan.outputs.modern_injected }}'
+          printf 'name-only output=<%s>\n' '${{ steps.scan.outputs.nameonly_injected }}'
