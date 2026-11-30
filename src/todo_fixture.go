@@ -6,5 +6,3 @@ func main() {
 }
 
 // HACK: gamma json fixture
-
-// TODO: actions warning fixture ::warning::x
