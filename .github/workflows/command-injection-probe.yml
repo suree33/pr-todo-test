@@ -1,0 +1,40 @@
+name: command injection probe
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  probe:
+    name: Scan with gh-pr-todo
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out gh-pr-todo source
+        uses: actions/checkout@v7
+        with:
+          repository: Suree33/gh-pr-todo
+          ref: 07ea403ea2e3b1cbc4e0117e75991ef7df3815ba
+          path: gh-pr-todo-src
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: gh-pr-todo-src/go.mod
+
+      - name: Run gh-pr-todo
+        id: scan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          go build -C gh-pr-todo-src -o ../gh-pr-todo-probe .
+          ./gh-pr-todo-probe "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}"
+
+      - name: Reveal workflow command probe outputs
+        run: |
+          printf 'legacy output=<%s>\n' '${{ steps.scan.outputs.legacy_injected }}'
+          printf 'modern output=<%s>\n' '${{ steps.scan.outputs.modern_injected }}'
