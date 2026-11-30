@@ -1,0 +1,7 @@
+severity:
+  error:
+    - BUG
+ignore: []
+ignore_paths:
+  - vendor/**
+  - '**/*.generated.go'
