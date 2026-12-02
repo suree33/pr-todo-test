@@ -4,7 +4,7 @@ Test fixtures for [`gh-pr-todo`](https://github.com/Suree33/gh-pr-todo) and [`gh
 
 ## GitHub Actions fixture matrix
 
-Permanent fixtures live in `fixture/action-*` branches and have intentionally open pull requests so both branch and numeric PR targets resolve consistently. Do not merge or update these branches unless every expected count and downstream workflow is updated in the same change.
+Permanent fixtures live in `fixture/action-*` branches and have intentionally open pull requests so both branch and numeric PR targets resolve consistently. Do not merge these pull requests. Do not update these branches unless every expected count and downstream workflow is updated in the same change.
 
 | Fixture | Branch | PR | Expected count | Covers |
 | --- | --- | --- | ---: | --- |
