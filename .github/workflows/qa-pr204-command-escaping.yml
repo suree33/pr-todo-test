@@ -149,6 +149,19 @@ jobs:
             expected_exit: "0"
             expected_invocations: "2"
             expect_report: "true"
+          - case: user-json-file-copy-error
+            target_pr: "18"
+            group_by: ""
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: --json-file missing-parent/report.json
+            no_ci_fail: "true"
+            expected_count: ""
+            expected_exit: "1"
+            expected_invocations: "2"
+            expected_outcome: failure
           - case: remote-config
             target_pr: "19"
             group_by: ""
@@ -236,6 +249,7 @@ jobs:
           EXPECTED_EXIT: ${{ matrix.expected_exit }}
           EXPECTED_INVOCATIONS: ${{ matrix.expected_invocations }}
           EXPECT_REPORT: ${{ matrix.expect_report }}
+          EXPECTED_SCAN_OUTCOME: ${{ matrix.expected_outcome }}
           TODO_COUNT: ${{ steps.scan.outputs.todo-count }}
           EXIT_CODE: ${{ steps.scan.outputs.exit-code }}
           SCAN_OUTCOME: ${{ steps.scan.outcome }}
@@ -283,7 +297,7 @@ jobs:
           expected_invocations = os.environ['EXPECTED_INVOCATIONS']
           if str(invocations) != expected_invocations:
               errors.append(f'invocations {invocations} != {expected_invocations}')
-          expected_outcome = 'failure' if os.environ['EXPECTED_EXIT'] != '0' else 'success'
+          expected_outcome = os.environ.get('EXPECTED_SCAN_OUTCOME') or ('failure' if os.environ['EXPECTED_EXIT'] != '0' else 'success')
           if result['scan_outcome'] != expected_outcome:
               errors.append(f"scan outcome {result['scan_outcome']!r} != {expected_outcome!r}")
           if os.environ.get('EXPECT_REPORT') == 'true':
@@ -437,6 +451,19 @@ jobs:
             expected_exit: "0"
             expected_invocations: "1"
             expect_report: "true"
+          - case: user-json-file-copy-error
+            target_pr: "18"
+            group_by: ""
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: --json-file missing-parent/report.json
+            no_ci_fail: "true"
+            expected_count: "6"
+            expected_exit: "0"
+            expected_invocations: "1"
+            expected_outcome: failure
           - case: remote-config
             target_pr: "19"
             group_by: ""
@@ -524,6 +551,7 @@ jobs:
           EXPECTED_EXIT: ${{ matrix.expected_exit }}
           EXPECTED_INVOCATIONS: ${{ matrix.expected_invocations }}
           EXPECT_REPORT: ${{ matrix.expect_report }}
+          EXPECTED_SCAN_OUTCOME: ${{ matrix.expected_outcome }}
           TODO_COUNT: ${{ steps.scan.outputs.todo-count }}
           EXIT_CODE: ${{ steps.scan.outputs.exit-code }}
           SCAN_OUTCOME: ${{ steps.scan.outcome }}
@@ -571,7 +599,7 @@ jobs:
           expected_invocations = os.environ['EXPECTED_INVOCATIONS']
           if str(invocations) != expected_invocations:
               errors.append(f'invocations {invocations} != {expected_invocations}')
-          expected_outcome = 'failure' if os.environ['EXPECTED_EXIT'] != '0' else 'success'
+          expected_outcome = os.environ.get('EXPECTED_SCAN_OUTCOME') or ('failure' if os.environ['EXPECTED_EXIT'] != '0' else 'success')
           if result['scan_outcome'] != expected_outcome:
               errors.append(f"scan outcome {result['scan_outcome']!r} != {expected_outcome!r}")
           if os.environ.get('EXPECT_REPORT') == 'true':
