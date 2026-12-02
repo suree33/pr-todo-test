@@ -1,0 +1,7 @@
+severity:
+  warning:
+    - SECURITY
+ignore:
+  - FIXME
+ignore_paths:
+  - fixtures/action/remote/excluded/**
