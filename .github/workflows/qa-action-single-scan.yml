@@ -1,0 +1,526 @@
+name: QA action single scan
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  baseline:
+    name: baseline-${{ matrix.case }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - case: default
+            target_pr: "18"
+            group_by: ""
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "6"
+            expected_exit: "0"
+            expected_invocations: "2"
+          - case: group-file
+            target_pr: "18"
+            group_by: file
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "6"
+            expected_exit: "0"
+            expected_invocations: "2"
+          - case: group-type
+            target_pr: "18"
+            group_by: type
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "6"
+            expected_exit: "0"
+            expected_invocations: "2"
+          - case: count
+            target_pr: "18"
+            group_by: ""
+            count: "true"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "6"
+            expected_exit: "0"
+            expected_invocations: "1"
+          - case: name-only
+            target_pr: "18"
+            group_by: ""
+            count: "false"
+            name_only: "true"
+            severity: ""
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "6"
+            expected_exit: "0"
+            expected_invocations: "2"
+          - case: severity-error
+            target_pr: "18"
+            group_by: ""
+            count: "false"
+            name_only: "false"
+            severity: error=FIXME,BUG
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "false"
+            expected_count: "6"
+            expected_exit: "1"
+            expected_invocations: "2"
+          - case: ignore-filter
+            target_pr: "18"
+            group_by: ""
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: NOTE,HACK
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "4"
+            expected_exit: "0"
+            expected_invocations: "2"
+          - case: workflow-escaping
+            target_pr: "20"
+            group_by: ""
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "4"
+            expected_exit: "0"
+            expected_invocations: "2"
+          - case: clean
+            target_pr: "17"
+            group_by: ""
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "0"
+            expected_exit: "0"
+            expected_invocations: "2"
+          - case: explicit-json
+            target_pr: "18"
+            group_by: ""
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: --json
+            no_ci_fail: "true"
+            expected_count: "6"
+            expected_exit: "0"
+            expected_invocations: "2"
+          - case: remote-config
+            target_pr: "19"
+            group_by: ""
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "2"
+            expected_exit: "0"
+            expected_invocations: "2"
+    steps:
+      - name: Start invocation monitor
+        shell: bash
+        run: |
+          cat > monitor_invocations.py <<'PY'
+          import os
+          import time
+
+          seen = set()
+          while True:
+              for pid in os.listdir('/proc'):
+                  if not pid.isdigit():
+                      continue
+                  try:
+                      with open(f'/proc/{pid}/comm', 'r', encoding='utf-8', errors='replace') as handle:
+                          comm = handle.read().strip()
+                      if comm != 'gh-pr-todo':
+                          continue
+                      with open(f'/proc/{pid}/stat', 'r', encoding='utf-8', errors='replace') as handle:
+                          stat = handle.read()
+                      start_time = stat.rsplit(')', 1)[1].split()[19]
+                      key = f'{pid}:{start_time}'
+                      if key in seen:
+                          continue
+                      with open(f'/proc/{pid}/cmdline', 'rb') as handle:
+                          command = handle.read().replace(b'\0', b' ').decode('utf-8', 'replace').strip()
+                      print(f'{key}\t{comm}\t{command}', flush=True)
+                      seen.add(key)
+                  except (FileNotFoundError, ProcessLookupError, PermissionError, IndexError):
+                      pass
+              time.sleep(0.002)
+          PY
+          nohup python3 monitor_invocations.py > invocation-log.txt 2> monitor-error.log &
+          echo "$!" > monitor.pid
+
+      - name: Scan fixture
+        id: scan
+        uses: Suree33/gh-pr-todo-action@1ab764056353a305394bdafaf8e424a870a8a18a
+        continue-on-error: true
+        with:
+          repository: Suree33/pr-todo-test
+          pr-number: ${{ matrix.target_pr }}
+          version: v1.3.0
+          cache: "false"
+          group-by: ${{ matrix.group_by }}
+          count: ${{ matrix.count }}
+          name-only: ${{ matrix.name_only }}
+          severity: ${{ matrix.severity }}
+          ignore: ${{ matrix.ignore }}
+          no-ci-fail: ${{ matrix.no_ci_fail }}
+          extra-args: ${{ matrix.extra_args }}
+
+      - name: Stop invocation monitor
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f monitor.pid ]]; then
+            kill "$(cat monitor.pid)" 2>/dev/null || true
+          fi
+          sleep 0.2
+          echo '--- invocation log ---'
+          cat invocation-log.txt 2>/dev/null || true
+          echo '--- monitor errors ---'
+          cat monitor-error.log 2>/dev/null || true
+
+      - name: Verify outputs and invocation count
+        if: always()
+        shell: bash
+        env:
+          IMPLEMENTATION: baseline
+          CASE_NAME: ${{ matrix.case }}
+          EXPECTED_COUNT: ${{ matrix.expected_count }}
+          EXPECTED_EXIT: ${{ matrix.expected_exit }}
+          EXPECTED_INVOCATIONS: ${{ matrix.expected_invocations }}
+          TODO_COUNT: ${{ steps.scan.outputs.todo-count }}
+          EXIT_CODE: ${{ steps.scan.outputs.exit-code }}
+          SCAN_OUTCOME: ${{ steps.scan.outcome }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          rows = []
+          try:
+              with open('invocation-log.txt', encoding='utf-8') as handle:
+                  rows = [line.rstrip('\n').split('\t') for line in handle if line.strip()]
+          except FileNotFoundError:
+              pass
+          invocation_keys = {row[0] for row in rows if len(row) >= 2 and row[1] == 'gh-pr-todo'}
+          invocations = len(invocation_keys)
+          result = {
+              'implementation': os.environ['IMPLEMENTATION'],
+              'case': os.environ['CASE_NAME'],
+              'todo_count': os.environ['TODO_COUNT'],
+              'exit_code': os.environ['EXIT_CODE'],
+              'scan_outcome': os.environ['SCAN_OUTCOME'],
+              'invocations': invocations,
+              'invocation_keys': sorted(invocation_keys),
+          }
+          print('QA_RESULT ' + json.dumps(result, sort_keys=True))
+
+          errors = []
+          if result['todo_count'] != os.environ['EXPECTED_COUNT']:
+              errors.append(f"todo-count {result['todo_count']!r} != {os.environ['EXPECTED_COUNT']!r}")
+          if result['exit_code'] != os.environ['EXPECTED_EXIT']:
+              errors.append(f"exit-code {result['exit_code']!r} != {os.environ['EXPECTED_EXIT']!r}")
+          expected_invocations = os.environ['EXPECTED_INVOCATIONS']
+          if str(invocations) != expected_invocations:
+              errors.append(f'invocations {invocations} != {expected_invocations}')
+          expected_outcome = 'failure' if os.environ['EXPECTED_EXIT'] != '0' else 'success'
+          if result['scan_outcome'] != expected_outcome:
+              errors.append(f"scan outcome {result['scan_outcome']!r} != {expected_outcome!r}")
+          for error in errors:
+              print('QA_ERROR ' + error)
+          if errors:
+              sys.exit(1)
+          PY
+
+  candidate:
+    name: candidate-${{ matrix.case }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - case: default
+            target_pr: "18"
+            group_by: ""
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "6"
+            expected_exit: "0"
+            expected_invocations: "1"
+          - case: group-file
+            target_pr: "18"
+            group_by: file
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "6"
+            expected_exit: "0"
+            expected_invocations: "1"
+          - case: group-type
+            target_pr: "18"
+            group_by: type
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "6"
+            expected_exit: "0"
+            expected_invocations: "1"
+          - case: count
+            target_pr: "18"
+            group_by: ""
+            count: "true"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "6"
+            expected_exit: "0"
+            expected_invocations: "1"
+          - case: name-only
+            target_pr: "18"
+            group_by: ""
+            count: "false"
+            name_only: "true"
+            severity: ""
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "6"
+            expected_exit: "0"
+            expected_invocations: "1"
+          - case: severity-error
+            target_pr: "18"
+            group_by: ""
+            count: "false"
+            name_only: "false"
+            severity: error=FIXME,BUG
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "false"
+            expected_count: "6"
+            expected_exit: "1"
+            expected_invocations: "1"
+          - case: ignore-filter
+            target_pr: "18"
+            group_by: ""
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: NOTE,HACK
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "4"
+            expected_exit: "0"
+            expected_invocations: "1"
+          - case: workflow-escaping
+            target_pr: "20"
+            group_by: ""
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "4"
+            expected_exit: "0"
+            expected_invocations: "1"
+          - case: clean
+            target_pr: "17"
+            group_by: ""
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "0"
+            expected_exit: "0"
+            expected_invocations: "1"
+          - case: explicit-json
+            target_pr: "18"
+            group_by: ""
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: --json
+            no_ci_fail: "true"
+            expected_count: "6"
+            expected_exit: "0"
+            expected_invocations: "1"
+          - case: remote-config
+            target_pr: "19"
+            group_by: ""
+            count: "false"
+            name_only: "false"
+            severity: ""
+            ignore: ""
+            extra_args: ""
+            no_ci_fail: "true"
+            expected_count: "2"
+            expected_exit: "0"
+            expected_invocations: "1"
+    steps:
+      - name: Start invocation monitor
+        shell: bash
+        run: |
+          cat > monitor_invocations.py <<'PY'
+          import os
+          import time
+
+          seen = set()
+          while True:
+              for pid in os.listdir('/proc'):
+                  if not pid.isdigit():
+                      continue
+                  try:
+                      with open(f'/proc/{pid}/comm', 'r', encoding='utf-8', errors='replace') as handle:
+                          comm = handle.read().strip()
+                      if comm != 'gh-pr-todo':
+                          continue
+                      with open(f'/proc/{pid}/stat', 'r', encoding='utf-8', errors='replace') as handle:
+                          stat = handle.read()
+                      start_time = stat.rsplit(')', 1)[1].split()[19]
+                      key = f'{pid}:{start_time}'
+                      if key in seen:
+                          continue
+                      with open(f'/proc/{pid}/cmdline', 'rb') as handle:
+                          command = handle.read().replace(b'\0', b' ').decode('utf-8', 'replace').strip()
+                      print(f'{key}\t{comm}\t{command}', flush=True)
+                      seen.add(key)
+                  except (FileNotFoundError, ProcessLookupError, PermissionError, IndexError):
+                      pass
+              time.sleep(0.002)
+          PY
+          nohup python3 monitor_invocations.py > invocation-log.txt 2> monitor-error.log &
+          echo "$!" > monitor.pid
+
+      - name: Scan fixture
+        id: scan
+        uses: Suree33/gh-pr-todo-action@135997b572b9114babcbedf3801dcd9ffb97891d
+        continue-on-error: true
+        with:
+          repository: Suree33/pr-todo-test
+          pr-number: ${{ matrix.target_pr }}
+          version: v1.3.0
+          cache: "false"
+          group-by: ${{ matrix.group_by }}
+          count: ${{ matrix.count }}
+          name-only: ${{ matrix.name_only }}
+          severity: ${{ matrix.severity }}
+          ignore: ${{ matrix.ignore }}
+          no-ci-fail: ${{ matrix.no_ci_fail }}
+          extra-args: ${{ matrix.extra_args }}
+
+      - name: Stop invocation monitor
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f monitor.pid ]]; then
+            kill "$(cat monitor.pid)" 2>/dev/null || true
+          fi
+          sleep 0.2
+          echo '--- invocation log ---'
+          cat invocation-log.txt 2>/dev/null || true
+          echo '--- monitor errors ---'
+          cat monitor-error.log 2>/dev/null || true
+
+      - name: Verify outputs and invocation count
+        if: always()
+        shell: bash
+        env:
+          IMPLEMENTATION: candidate
+          CASE_NAME: ${{ matrix.case }}
+          EXPECTED_COUNT: ${{ matrix.expected_count }}
+          EXPECTED_EXIT: ${{ matrix.expected_exit }}
+          EXPECTED_INVOCATIONS: ${{ matrix.expected_invocations }}
+          TODO_COUNT: ${{ steps.scan.outputs.todo-count }}
+          EXIT_CODE: ${{ steps.scan.outputs.exit-code }}
+          SCAN_OUTCOME: ${{ steps.scan.outcome }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          rows = []
+          try:
+              with open('invocation-log.txt', encoding='utf-8') as handle:
+                  rows = [line.rstrip('\n').split('\t') for line in handle if line.strip()]
+          except FileNotFoundError:
+              pass
+          invocation_keys = {row[0] for row in rows if len(row) >= 2 and row[1] == 'gh-pr-todo'}
+          invocations = len(invocation_keys)
+          result = {
+              'implementation': os.environ['IMPLEMENTATION'],
+              'case': os.environ['CASE_NAME'],
+              'todo_count': os.environ['TODO_COUNT'],
+              'exit_code': os.environ['EXIT_CODE'],
+              'scan_outcome': os.environ['SCAN_OUTCOME'],
+              'invocations': invocations,
+              'invocation_keys': sorted(invocation_keys),
+          }
+          print('QA_RESULT ' + json.dumps(result, sort_keys=True))
+
+          errors = []
+          if result['todo_count'] != os.environ['EXPECTED_COUNT']:
+              errors.append(f"todo-count {result['todo_count']!r} != {os.environ['EXPECTED_COUNT']!r}")
+          if result['exit_code'] != os.environ['EXPECTED_EXIT']:
+              errors.append(f"exit-code {result['exit_code']!r} != {os.environ['EXPECTED_EXIT']!r}")
+          expected_invocations = os.environ['EXPECTED_INVOCATIONS']
+          if str(invocations) != expected_invocations:
+              errors.append(f'invocations {invocations} != {expected_invocations}')
+          expected_outcome = 'failure' if os.environ['EXPECTED_EXIT'] != '0' else 'success'
+          if result['scan_outcome'] != expected_outcome:
+              errors.append(f"scan outcome {result['scan_outcome']!r} != {expected_outcome!r}")
+          for error in errors:
+              print('QA_ERROR ' + error)
+          if errors:
+              sys.exit(1)
+          PY
