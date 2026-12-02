@@ -449,7 +449,7 @@ jobs:
             no_ci_fail: "true"
             expected_count: "6"
             expected_exit: "0"
-            expected_invocations: "1"
+            expected_invocations: "2"
             expect_report: "true"
           - case: user-json-file-copy-error
             target_pr: "18"
@@ -460,9 +460,9 @@ jobs:
             ignore: ""
             extra_args: --json-file missing-parent/report.json
             no_ci_fail: "true"
-            expected_count: "6"
-            expected_exit: "0"
-            expected_invocations: "1"
+            expected_count: ""
+            expected_exit: "1"
+            expected_invocations: "2"
             expected_outcome: failure
           - case: remote-config
             target_pr: "19"
@@ -513,7 +513,7 @@ jobs:
 
       - name: Scan fixture
         id: scan
-        uses: Suree33/gh-pr-todo-action@135997b572b9114babcbedf3801dcd9ffb97891d
+        uses: Suree33/gh-pr-todo-action@618cae467e7ac3babf7a039ddb653d1926fa0c50
         continue-on-error: true
         with:
           repository: Suree33/pr-todo-test
