@@ -1,0 +1,61 @@
+name: QA action PR 4 head config
+on:
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  default-base-config:
+    runs-on: ubuntu-latest
+    steps:
+      - id: todo
+        continue-on-error: true
+        uses: Suree33/gh-pr-todo-action@18a4941962490d92a84fc8c525de71131a22663e
+        with:
+          version: v2.0.0
+          github-token: ${{ github.token }}
+      - name: "Check outcome (expected: failure)"
+        run: |
+          echo "outcome=${{ steps.todo.outcome }} exit-code=${{ steps.todo.outputs.exit-code }} todo-count=${{ steps.todo.outputs.todo-count }} version=${{ steps.todo.outputs.version }}"
+          [ "failure" = any ] || test "${{ steps.todo.outcome }}" = "failure"
+  use-head-config-v2:
+    runs-on: ubuntu-latest
+    steps:
+      - id: todo
+        continue-on-error: true
+        uses: Suree33/gh-pr-todo-action@18a4941962490d92a84fc8c525de71131a22663e
+        with:
+          version: v2.0.0
+          extra-args: --use-head-config
+          github-token: ${{ github.token }}
+      - name: "Check outcome (expected: success)"
+        run: |
+          echo "outcome=${{ steps.todo.outcome }} exit-code=${{ steps.todo.outputs.exit-code }} todo-count=${{ steps.todo.outputs.todo-count }} version=${{ steps.todo.outputs.version }}"
+          [ "success" = any ] || test "${{ steps.todo.outcome }}" = "success"
+  use-head-config-latest:
+    runs-on: ubuntu-latest
+    steps:
+      - id: todo
+        continue-on-error: true
+        uses: Suree33/gh-pr-todo-action@18a4941962490d92a84fc8c525de71131a22663e
+        with:
+          extra-args: --use-head-config
+          github-token: ${{ github.token }}
+      - name: "Check outcome (expected: success)"
+        run: |
+          echo "outcome=${{ steps.todo.outcome }} exit-code=${{ steps.todo.outputs.exit-code }} todo-count=${{ steps.todo.outputs.todo-count }} version=${{ steps.todo.outputs.version }}"
+          [ "success" = any ] || test "${{ steps.todo.outcome }}" = "success"
+  use-head-config-v1-3-0:
+    runs-on: ubuntu-latest
+    steps:
+      - id: todo
+        continue-on-error: true
+        uses: Suree33/gh-pr-todo-action@18a4941962490d92a84fc8c525de71131a22663e
+        with:
+          version: v1.3.0
+          extra-args: --use-head-config
+          github-token: ${{ github.token }}
+      - name: "Check outcome (expected: any)"
+        run: |
+          echo "outcome=${{ steps.todo.outcome }} exit-code=${{ steps.todo.outputs.exit-code }} todo-count=${{ steps.todo.outputs.todo-count }} version=${{ steps.todo.outputs.version }}"
+          [ "any" = any ] || test "${{ steps.todo.outcome }}" = "any"
